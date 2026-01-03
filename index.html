@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Salto Planetario Interactivos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: radial-gradient(circle at center, #1a1a2e 0%, #020205 100%);
+            color: white;
+            overflow-x: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 400px;
+            background: #000;
+            border-radius: 1rem;
+            overflow: hidden;
+            border: 2px solid #334155;
+        }
+        .planet-surface {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 60px;
+            transition: background 0.5s;
+        }
+        #astronaut {
+            position: absolute;
+            bottom: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 60px;
+            font-size: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+        }
+        .stats-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(8px);
+        }
+        .stars {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-4xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold mb-2 text-blue-400">Simulador de Salto Espacial</h1>
+            <p class="text-gray-400">Descubre cuánto saltarías en otros mundos</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Sidebar de Configuración -->
+            <div class="stats-card p-6 rounded-2xl border border-gray-700">
+                <h2 class="text-xl font-semibold mb-4 border-b border-gray-600 pb-2">Tus Datos</h2>
+                
+                <div class="mb-4">
+                    <label class="block text-sm mb-1">Peso (kg)</label>
+                    <input type="number" id="weight" value="70" class="w-full bg-gray-900 border border-gray-600 rounded p-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div class="mb-6">
+                    <label class="block text-sm mb-1">Edad</label>
+                    <input type="number" id="age" value="25" class="w-full bg-gray-900 border border-gray-600 rounded p-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <p class="text-xs text-gray-500 mt-1">* La edad afecta la potencia muscular estimada.</p>
+                </div>
+
+                <h2 class="text-xl font-semibold mb-4 border-b border-gray-600 pb-2">Planeta</h2>
+                <select id="planet-select" class="w-full bg-gray-900 border border-gray-600 rounded p-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="9.81" data-name="Tierra" data-color="#2b6cb0">Tierra (1g)</option>
+                    <option value="1.62" data-name="Luna" data-color="#718096">Luna (0.16g)</option>
+                    <option value="3.7" data-name="Marte" data-color="#c53030">Marte (0.37g)</option>
+                    <option value="3.7" data-name="Mercurio" data-color="#4a5568">Mercurio (0.37g)</option>
+                    <option value="8.87" data-name="Venus" data-color="#b7791f">Venus (0.90g)</option>
+                    <option value="24.79" data-name="Júpiter" data-color="#975a16">Júpiter (2.52g)</option>
+                    <option value="10.44" data-name="Saturno" data-color="#ecc94b">Saturno (1.06g)</option>
+                    <option value="0.62" data-name="Plutón" data-color="#a0aec0">Plutón (0.06g)</option>
+                </select>
+
+                <button id="jump-btn" class="w-full mt-6 bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl transition-all transform active:scale-95">
+                    ¡SALTAR!
+                </button>
+            </div>
+
+            <!-- Escenario de Animación -->
+            <div class="md:col-span-2 space-y-6">
+                <div class="canvas-container" id="space-stage">
+                    <canvas id="stars-canvas" class="stars"></canvas>
+                    <div id="planet-label" class="absolute top-4 left-4 text-2xl font-bold text-white uppercase tracking-widest opacity-50">Tierra</div>
+                    <div id="jump-height" class="absolute top-4 right-4 text-lg font-mono text-yellow-400">Altura: 0.00m</div>
+                    
+                    <div id="astronaut">👨‍🚀</div>
+                    <div id="ground" class="planet-surface bg-blue-800"></div>
+                </div>
+
+                <div class="stats-card p-6 rounded-2xl border border-gray-700 grid grid-cols-2 gap-4">
+                    <div>
+                        <p class="text-gray-400 text-sm">Tu peso aquí:</p>
+                        <p id="local-weight" class="text-2xl font-bold">70.0 kg</p>
+                    </div>
+                    <div>
+                        <p class="text-gray-400 text-sm">Gravedad:</p>
+                        <p id="local-gravity" class="text-2xl font-bold">9.81 m/s²</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Variables de estado
+        const astronaut = document.getElementById('astronaut');
+        const jumpBtn = document.getElementById('jump-btn');
+        const planetSelect = document.getElementById('planet-select');
+        const weightInput = document.getElementById('weight');
+        const ageInput = document.getElementById('age');
+        const ground = document.getElementById('ground');
+        const planetLabel = document.getElementById('planet-label');
+        const jumpHeightDisplay = document.getElementById('jump-height');
+        const localWeightDisplay = document.getElementById('local-weight');
+        const localGravityDisplay = document.getElementById('local-gravity');
+
+        let isJumping = false;
+        let posY = 0;
+        let velocity = 0;
+        const earthGravity = 9.81;
+        const pixelsPerMeter = 100; // Escala visual
+
+        // Configuración de estrellas de fondo
+        const canvas = document.getElementById('stars-canvas');
+        const ctx = canvas.getContext('2d');
+        function setupStars() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            ctx.fillStyle = 'white';
+            for(let i=0; i<150; i++) {
+                ctx.beginPath();
+                ctx.arc(Math.random()*canvas.width, Math.random()*canvas.height, Math.random()*1.5, 0, Math.PI*2);
+                ctx.fill();
+            }
+        }
+        setupStars();
+
+        function updatePlanetUI() {
+            const option = planetSelect.options[planetSelect.selectedIndex];
+            const color = option.dataset.color;
+            const name = option.dataset.name;
+            const gravity = parseFloat(option.value);
+            const userWeight = parseFloat(weightInput.value) || 0;
+
+            ground.style.backgroundColor = color;
+            planetLabel.innerText = name;
+            localGravityDisplay.innerText = gravity.toFixed(2) + " m/s²";
+            
+            // Peso aparente = Masa * (Gravedad local / Gravedad Tierra)
+            const weightOnPlanet = userWeight * (gravity / earthGravity);
+            localWeightDisplay.innerText = weightOnPlanet.toFixed(1) + " kg";
+        }
+
+        function calculateInitialVelocity() {
+            const age = parseFloat(ageInput.value) || 25;
+            // Factor de potencia basado en edad (simplificado: pico a los 25 años)
+            let ageFactor = 1.0;
+            if (age < 18) ageFactor = 0.8;
+            else if (age > 30) ageFactor = Math.max(0.4, 1 - (age - 30) * 0.02);
+            
+            // Un humano promedio salta unos 0.5m en la tierra
+            // v = sqrt(2 * g * h) -> v = sqrt(2 * 9.81 * 0.5) ≈ 3.13 m/s
+            return 3.13 * ageFactor;
+        }
+
+        function jump() {
+            if (isJumping) return;
+            
+            isJumping = true;
+            jumpBtn.disabled = true;
+            jumpBtn.innerText = "¡EN EL AIRE!";
+            
+            const gravity = parseFloat(planetSelect.value);
+            velocity = calculateInitialVelocity();
+            posY = 0;
+
+            const startTime = performance.now();
+            let lastTime = startTime;
+
+            function animate(currentTime) {
+                const deltaTime = (currentTime - lastTime) / 1000;
+                lastTime = currentTime;
+
+                // Física básica: v = v0 - g*t; y = y0 + v0*t - 0.5*g*t^2
+                velocity -= gravity * deltaTime;
+                posY += velocity * deltaTime * pixelsPerMeter;
+
+                if (posY <= 0) {
+                    posY = 0;
+                    isJumping = false;
+                    jumpBtn.disabled = false;
+                    jumpBtn.innerText = "¡SALTAR!";
+                    astronaut.style.bottom = '60px';
+                    jumpHeightDisplay.innerText = "Altura: 0.00m";
+                    return;
+                }
+
+                astronaut.style.bottom = (60 + posY) + 'px';
+                jumpHeightDisplay.innerText = `Altura: ${(posY / pixelsPerMeter).toFixed(2)}m`;
+                
+                requestAnimationFrame(animate);
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Eventos
+        jumpBtn.addEventListener('click', jump);
+        planetSelect.addEventListener('change', updatePlanetUI);
+        weightInput.addEventListener('input', updatePlanetUI);
+        
+        // Inicializar
+        updatePlanetUI();
+        window.addEventListener('resize', setupStars);
+    </script>
+</body>
+</html>
